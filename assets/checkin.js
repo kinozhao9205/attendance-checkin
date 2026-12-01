@@ -17,6 +17,11 @@ let MODEL_URL = 'assets/vendor/models';
 })();
 const API = window.ATT_API_BASE || '';
 const $ = (id) => document.getElementById(id);
+// 安全读取隐私同意标记：TG/无痕 WebView 里 localStorage 访问可能直接抛异常，
+// 顶层读取一旦抛错，后续脚本全部不执行（login 等函数不再绑定，点按钮毫无反应）。
+let _privacyAgreed = false;
+try { _privacyAgreed = !!(localStorage.getItem('att_privacy_agreed') || sessionStorage.getItem('att_privacy_agreed')); } catch (e) { _privacyAgreed = false; }
+function privacyAgreed() { try { return !!(localStorage.getItem('att_privacy_agreed') || sessionStorage.getItem('att_privacy_agreed')); } catch (e) { return _privacyAgreed; } }
 
 let currentEmp = null;
 let stream = null;
@@ -76,9 +81,15 @@ function showPrivacy() {
   renderPrivacyBody();
   $('privacyModal').classList.add('show');
 }
-function acceptPrivacy() { localStorage.setItem('att_privacy_agreed', '1'); $('privacyModal').classList.remove('show'); }
+function acceptPrivacy() {
+  // 先关弹窗再写存储：TG/无痕 WebView 里 localStorage.setItem 可能抛异常，
+  // 若写在前面会导致弹窗永远关不掉、登录按钮被遮罩挡住（表现为"点击没反应"）。
+  const m = $('privacyModal'); if (m) m.classList.remove('show');
+  _privacyAgreed = true;
+  try { localStorage.setItem('att_privacy_agreed', '1'); } catch (e) { try { sessionStorage.setItem('att_privacy_agreed', '1'); } catch (e2) {} }
+}
 function declinePrivacy() { $('privacyModal').classList.remove('show'); logoutEmp(); }
-if (!localStorage.getItem('att_privacy_agreed')) setTimeout(showPrivacy, 600);
+if (!privacyAgreed()) setTimeout(showPrivacy, 600);
 
 // ---------------- API ----------------
 async function attFetch(path, opts) {
@@ -246,7 +257,7 @@ async function register() {
 // 点「拍照」直接调系统相机 → 用户拍照那几秒里并行下载模型 → 回来后只对照片做一次识别。
 function enrollFace() {
   if (!currentEmp) { setStatus(tr('need_login'), 'warn'); return; }
-  if (!localStorage.getItem('att_privacy_agreed')) { showPrivacy(); return; }
+  if (!privacyAgreed()) { showPrivacy(); return; }
   const inp = $('enrollFile');
   if (!inp) return;
   inp.value = '';
@@ -260,7 +271,7 @@ async function onEnrollPhoto(ev) {
   const f = ev && ev.target && ev.target.files && ev.target.files[0];
   if (!f) return;
   if (!currentEmp) { setStatus(tr('need_login'), 'warn'); return; }
-  if (!localStorage.getItem('att_privacy_agreed')) { showPrivacy(); return; }
+  if (!privacyAgreed()) { showPrivacy(); return; }
   const btn = $('btn-enroll'); if (btn) btn.disabled = true;
   stopLiveCamera();
   setStatus(tr('enroll_reading'), 'warn');
@@ -527,7 +538,7 @@ function locate() {
 
 // ---------------- 打卡 ----------------
 async function punch() {
-  if (!localStorage.getItem('att_privacy_agreed')) { showPrivacy(); return; }
+  if (!privacyAgreed()) { showPrivacy(); return; }
   if (!currentEmp) { setStatus(tr('need_login'), 'warn'); return; }
   if (!currentEmp.has_face) { setStatus(tr('enroll_photo_hint'), 'warn'); return; }
   await tgSdkReady;   // 等 SDK 就绪，确保打卡请求带上 initData
@@ -561,9 +572,23 @@ async function punch() {
 
 // ---------------- 状态卡 ----------------
 function setStatus(msg, cls) {
-  const el = $('statusLine'); if (!el) return;
-  el.innerHTML = '';
-  if (!msg) { el.className = 'status-card'; return; }
+  // 选择当前可见视图的状态卡：登录/注册阶段用各自的状态卡，
+  // 否则提示会写进隐藏在 punchView 里的 statusLine，用户看不到（表现为"点击没反应"）。
+  const candidates = ['statusLine', 'loginStatus', 'regStatus'];
+  let el = null;
+  for (const id of candidates) {
+    const c = $(id);
+    if (!c) continue;
+    // 元素自身可见，或其祖先视图可见
+    const view = c.closest ? c.closest('#loginView,#regView,#punchView') : null;
+    const visible = view ? !view.classList.contains('hidden') : (c.offsetParent !== null);
+    if (visible) { el = c; break; }
+  }
+  if (!el) el = $('statusLine');
+  if (!el) return;
+  // 清空所有状态卡，避免旧提示残留
+  for (const id of candidates) { const c = $(id); if (c) { c.innerHTML = ''; c.className = 'status-card'; } }
+  if (!msg) return;
   const icons = { ok: '✓', bad: '!', warn: '…' };
   const ic = document.createElement('span'); ic.className = 'si'; ic.textContent = icons[cls] || 'i';
   const tx = document.createElement('span'); tx.className = 'st'; tx.textContent = msg;
