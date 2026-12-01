@@ -561,7 +561,15 @@ async function punch() {
     const timeTxt = { normal: tr('normal'), late: tr('late'), early_out: tr('early'), normal_out: tr('punch_ok_out'), early: tr('early') }[ev.timeStatus] || ev.timeStatus || '';
     const hol = (ev.holidayLocal || ev.holidayCn) ? '\n🌴 ' + [ev.holidayLocalName, ev.holidayCnName].filter(Boolean).join('·') : '';
     const okTxt = (TYPE === 'check_out') ? tr('punch_ok_out') : tr('punch_ok_in');
-    setStatus(okTxt + ' · ' + tr('local_time') + ' ' + (ev.localTime || '') + bj + (timeTxt ? ' · ' + timeTxt : '') + (ev.inRange ? '' : '\n' + tr('out_of_range')) + hol, 'ok');
+    // 内外勤判定（前端本地算，办公室500m内=内勤，乌兹其他地点=外勤）
+    let wtTxt = '';
+    if (typeof WorkType !== 'undefined') {
+      const wt = WorkType.classify(lat, lng);
+      if (wt.code === 'office' || wt.code === 'field') {
+        wtTxt = ' · ' + wt.label + (wt.distance_m != null ? '（' + wt.distance_m + 'm）' : '');
+      }
+    }
+    setStatus(okTxt + ' · ' + tr('local_time') + ' ' + (ev.localTime || '') + bj + (timeTxt ? ' · ' + timeTxt : '') + wtTxt + (ev.inRange ? '' : '\n' + tr('out_of_range')) + hol, 'ok');
     setCameraState('ready', tr('model_ready'));
   } catch (e) {
     setStatus(tr('punch_fail') + '：' + e.message, 'bad');
