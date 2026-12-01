@@ -272,6 +272,7 @@ button{font-family:inherit;font-size:14px;cursor:pointer}
       <span class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
       <input id="empPass" type="password" data-i18n-placeholder="pin" placeholder="打卡密码" inputmode="numeric" pattern="[0-9]*">
     </div>
+    <div class="status-card" id="loginStatus"></div>
     <button class="btn primary" id="btn-login" onclick="login()" data-i18n="enter_punch">进入打卡</button>
     <button class="btn" id="btn-dd" onclick="dingtalkLogin()" data-i18n="dd_login" style="display:none;margin-top:10px">钉钉一键登录</button>
     <button class="link-btn" onclick="showRegister()" data-i18n="reg_link">没有账号？自助注册</button>
@@ -309,6 +310,7 @@ button{font-family:inherit;font-size:14px;cursor:pointer}
       <span class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
       <select id="regTz"></select>
     </div>
+    <div class="status-card" id="regStatus"></div>
     <button class="btn primary" id="btn-register" onclick="register()" data-i18n="reg_submit">注册并进入打卡</button>
     <button class="link-btn" onclick="showLogin()" data-i18n="reg_back_login">已有账号？返回登录</button>
     <div class="privacy" id="privacyLine3"></div>
