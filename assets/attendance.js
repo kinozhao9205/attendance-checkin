@@ -508,10 +508,14 @@ function openDay(date) {
   } else {
     $('dayBody').innerHTML = '<table class="day-tb">' + recs.map((r) => {
       const map = { normal: '正常', late: '迟到', early_out: '早退', normal_out: '正常下班' };
+      const wt = (typeof WorkType !== 'undefined') ? WorkType.classify(r.lat, r.lng) : null;
+      const wtBadge = wt ? (wt.code === 'office' ? ' <span class="pill g">内勤</span>'
+        : wt.code === 'field' ? ' <span class="pill y">外勤</span>'
+        : ` <span class="pill r">${wt.label}</span>`) : '';
       return `<tr>
         <td>${r.type === 'check_in' ? '上班' : '下班'}</td>
         <td><b>${hhmm(r.ts_local)}</b> <span class="muted">当地</span><br><span class="muted">北京 ${(r.ts_utc || '').slice(11, 16)}</span></td>
-        <td>${r.in_range ? '<span class="pill g">范围内</span>' : '<span class="pill r">越界</span>'}<br><span class="muted">${r.distance_m != null ? Math.round(r.distance_m) + ' m' : '—'}</span></td>
+        <td>${r.in_range ? '<span class="pill g">范围内</span>' : '<span class="pill r">越界</span>'}${wtBadge}<br><span class="muted">${r.distance_m != null ? Math.round(r.distance_m) + ' m' : '—'}</span></td>
         <td>${r.face_match ? '<span class="pill g">人脸通过</span>' : '<span class="pill r">人脸失败</span>'}<br><span class="muted">${map[r.time_status] || r.time_status || ''}</span></td>
         <td>${r.lat != null ? `<span class="geo-btn" onclick="reverseGeocode('${r.lat}','${r.lng}',this)">📍 解析位置</span>` : '—'}</td>
       </tr>`;
@@ -533,8 +537,12 @@ async function loadRec() {
     const ts = { normal: '正常', late: '迟到', early_out: '早退', normal_out: '正常下班' }[x.time_status] || x.time_status;
     const bj = (x.ts_utc || '').slice(11, 16);
     const timeCell = `${x.ts_local}${bj ? `<br><span style="font-size:11px;color:#8a93a8">北京 ${bj}</span>` : ''}`;
+    const wt = (typeof WorkType !== 'undefined') ? WorkType.classify(x.lat, x.lng) : null;
+    const wtPill = wt ? (wt.code === 'office' ? '<span class="pill g">内勤</span>'
+      : wt.code === 'field' ? '<span class="pill y">外勤</span>'
+      : `<span class="pill r">${wt.label}</span>`) : '';
     return `<tr><td>${x.emp_name}${x.emp_no ? `<br><span style="font-size:11px;color:#8a93a8">${x.emp_no}</span>` : ''}</td><td>${x.type === 'check_in' ? '上班' : '下班'}</td><td>${timeCell}</td>
-      <td>${x.distance_m}m</td><td>${x.in_range ? '<span class="pill g">内</span>' : '<span class="pill r">越界</span>'}</td>
+      <td>${x.distance_m}m</td><td>${x.in_range ? '<span class="pill g">内</span>' : '<span class="pill r">越界</span>'}<br>${wtPill}</td>
       <td>${x.face_match ? '<span class="pill g">通过</span>' : '<span class="pill r">失败</span>'}</td>
       <td>${ts}</td><td>${hol}</td><td>${geoCell(x)}</td></tr>`;
   }).join('') || '<tr><td colspan="9" class="muted">暂无记录</td></tr>';
